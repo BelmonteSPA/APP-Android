@@ -16,6 +16,9 @@ interface ApiService {
     @POST("auth/login")
     suspend fun login(@Body datos: LoginRequest): LoginResponse
 
+    @POST("auth/register")
+    suspend fun registrar(@Body datos: RegistroRequest): LoginResponse
+
     //ms-viajes: administrador
     @GET("viajes")
     suspend fun obtenerViajes(@Header("Authorization") token: String): List<ViajeDto>
