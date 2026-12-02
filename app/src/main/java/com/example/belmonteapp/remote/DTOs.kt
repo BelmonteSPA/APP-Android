@@ -17,6 +17,13 @@ data class LoginRequest(
     val password: String
 )
 
+data class RegistroRequest(
+    val nombre: String,
+    val email: String,
+    val password: String,
+    val telefono: String = "",
+    val empresa: String = ""
+)
 data class LoginResponse(
     val token: String,
     val usuario: UsuarioDto

@@ -116,7 +116,7 @@ fun RegistroScreen(
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(1300.dp)
+                .height(1400.dp)
                 .padding(start = 24.dp, end = 24.dp, bottom = 24.dp)
                 .offset(y = (-44).dp) // la sube para que se monte sobre el rojo
                 .shadow(16.dp, RoundedCornerShape(28.dp)),
@@ -347,16 +347,24 @@ fun RegistroScreen(
                     visualTransformation = PasswordVisualTransformation(),
                     shape = RoundedCornerShape(12.dp)
                 )
+                if (registroViewModel.errorRegistro.isNotEmpty()) {
+                    Text(
+                        text = registroViewModel.errorRegistro,
+                        color = Color.Red,
+                        fontSize = 14.sp,
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
+                }
                 Spacer(modifier = Modifier.height(8.dp))
                 Button(
+                    enabled = !registroViewModel.cargandoRegistro,
                     onClick = {
-                        if (registroViewModel.crearCuenta()) {
+                        registroViewModel.crearCuenta {
                             when (SesionManager.cuentaActual?.tipo) {
                                 Tipo.CONDUCTOR -> navController.navigate(Routes.CONDUCTOR)
                                 else -> navController.navigate(Routes.MENU)
                             }
                         }
-
                     },
                     modifier = Modifier
                         .padding(top = 12.dp)
@@ -367,7 +375,7 @@ fun RegistroScreen(
                     )
                 ){
                     Text(
-                        text = "Registrar",
+                        text = if (registroViewModel.cargandoRegistro) "Registrando..." else "Registrar",
                         color = Color.White
                     )
                 }

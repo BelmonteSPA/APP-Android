@@ -6,10 +6,14 @@ import androidx.compose.runtime.setValue
 import com.example.belmonteapp.modelo.Cuenta
 import com.example.belmonteapp.modelo.Usuario
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.example.belmonteapp.data.DataP
 import com.example.belmonteapp.data.LocationDataRepository
 import com.example.belmonteapp.data.SesionManager
 import com.example.belmonteapp.modelo.Tipo
+import com.example.belmonteapp.remote.RegistroRequest
+import com.example.belmonteapp.remote.RetrofitClient
+import kotlinx.coroutines.launch
 
 class RegistroViewModel: ViewModel() {
     var nombres by mutableStateOf("")
@@ -76,45 +80,6 @@ class RegistroViewModel: ViewModel() {
                 comuna = comuna,
                 direccion = direccion.trim(),
                 telefono = telefono.trim()
-            )
-        )
-        return true
-    }
-
-    fun crearCuenta(): Boolean {
-        errorRegistro = ""
-
-        if (nombres.isBlank() || apellidos.isBlank() || rut.isBlank() ||
-            mail.isBlank() || pass.isBlank()) {
-            errorRegistro = "Completa todos los campos obligatorios"
-            return false
-        }
-        if (SesionManager.cuentas.any { it.usuario.mail == mail }) {
-            errorRegistro = "Ya existe una cuenta con ese correo"
-            return false
-        }
-        if (!passCoinciden) {
-            errorRegistro = "Las contraseñas no coinciden"
-            return false
-        }
-
-        // Código vacío = pasajero, válido = conductor, inválido = error
-        val tipoNuevo = when {
-            codigo.isBlank() -> Tipo.PASAJERO
-            DataP.CodigosTrabajador.esValido(codigo) -> Tipo.CONDUCTOR
-            else -> {
-                errorCodigo = true
-                return false
-            }
-        }
-        errorCodigo = false
-
-        SesionManager.registrar(
-            Cuenta(
-                nombres = nombres, apellidos = apellidos, rut = rut, telefono = telefono,
-                usuario = Usuario(mail = mail, pass = pass),
-                tipo = tipoNuevo,
-                region = region, comuna = comuna, direccion = direccion
             )
         )
         return true
@@ -196,7 +161,80 @@ class RegistroViewModel: ViewModel() {
     fun cambiarTelefono(nuevo: String) {
         telefono = nuevo
     }
+    var cargandoRegistro by mutableStateOf(false)
 
+    fun crearCuenta(onExito: () -> Unit) {
+        errorRegistro = ""
+
+        if (nombres.isBlank() || apellidos.isBlank() || mail.isBlank() || pass.isBlank()) {
+            errorRegistro = "Completa todos los campos obligatorios"
+            return
+        }
+        if (pass.length < 8) {
+            errorRegistro = "La contraseña debe tener al menos 8 caracteres"
+            return
+        }
+        if (!passCoinciden) {
+            errorRegistro = "Las contraseñas no coinciden"
+            return
+        }
+
+        val tipoNuevo = when {
+            codigo.isBlank() -> Tipo.PASAJERO
+            DataP.CodigosTrabajador.esValido(codigo) -> Tipo.CONDUCTOR
+            else -> {
+                errorCodigo = true
+                return
+            }
+        }
+        errorCodigo = false
+        cargandoRegistro = true
+
+        viewModelScope.launch {
+            try {
+                val nombreCompleto = "${nombres.trim()} ${apellidos.trim()}".trim()
+                val telefonoLimpio = telefono.trim().replace(" ", "")
+
+                val respuesta = RetrofitClient.api.registrar(
+                    RegistroRequest(
+                        nombre = nombreCompleto,
+                        email = mail.trim(),
+                        password = pass,
+                        telefono = telefonoLimpio,
+                        empresa = ""
+                    )
+                )
+
+
+                SesionManager.registrar(
+                    Cuenta(
+                        nombres = nombres.trim(),
+                        apellidos = apellidos.trim(),
+                        rut = rut.trim(),
+                        telefono = telefonoLimpio,
+                        usuario = Usuario(mail = mail.trim(), pass = pass),
+                        tipo = tipoNuevo,
+                        region = region,
+                        comuna = comuna,
+                        direccion = direccion.trim()
+                    )
+                )
+
+                cargandoRegistro = false
+                onExito()
+            } catch (e: retrofit2.HttpException) {
+                cargandoRegistro = false
+                errorRegistro = when (e.code()) {
+                    409 -> "Ese correo ya está registrado en la base de datos"
+                    400 -> "Revisa que la contraseña tenga 8+ caracteres y el teléfono sea válido"
+                    else -> "Error del servidor (${e.code()})"
+                }
+            } catch (e: Exception) {
+                cargandoRegistro = false
+                errorRegistro = "Error de conexión: ${e.localizedMessage}"
+            }
+        }
+    }
 
 
 
